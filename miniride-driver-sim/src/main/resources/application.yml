@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: miniride-driver-sim
+  main:
+    banner-mode: off
+    web-application-type: none
+  grpc:
+    client:
+      channel:
+        miniride:
+          target: static://localhost:9090
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %msg%n"
+  level:
+    root: WARN
+    com.miniride: INFO
+
+miniride:
+  api-key: driver-app-secret    # sent as x-api-key on every call (see GrpcClientConfig)

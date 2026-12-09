@@ -1,0 +1,18 @@
+# Local PostgreSQL for MiniRide.
+# Spring Boot starts this automatically on bootRun (spring-boot-docker-compose).
+# You can also run it by hand from this folder:  docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    container_name: miniride-postgres
+    environment:
+      POSTGRES_DB: miniride
+      POSTGRES_USER: miniride
+      POSTGRES_PASSWORD: miniride
+    ports:
+      - "5433:5432"   # host 5433, so it won't clash with a Postgres already on 5432
+    volumes:
+      - miniride-pgdata:/var/lib/postgresql/data
+
+volumes:
+  miniride-pgdata:

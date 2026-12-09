@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: miniride-rider-cli
+  main:
+    banner-mode: off
+    web-application-type: none     # a command-line client, no web server
+  grpc:
+    client:
+      channel:
+        miniride:                  # logical name used in @ImportGrpcClients(target = "miniride")
+          target: static://localhost:9090   # plaintext (no TLS) since ssl.enabled isn't set
+
+logging:
+  level:
+    root: WARN
+    com.miniride: INFO
+
+miniride:
+  api-key: rider-app-secret     # sent as x-api-key on every call (see GrpcClientConfig)

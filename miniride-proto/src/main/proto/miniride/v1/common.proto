@@ -1,0 +1,56 @@
+// Shared types used by both the rider-facing and driver-facing services.
+syntax = "proto3";
+
+// Proto package: namespaces the types on the wire, e.g. "miniride.v1.GeoPoint".
+// The "v1" lets us ship a breaking v2 later while v1 clients keep working.
+package miniride.v1;
+
+// Java codegen options
+option java_package = "com.miniride.proto.v1";  // Java package of the generated classes
+option java_multiple_files = true;               // one .java file per message/enum
+option java_outer_classname = "CommonProto";     // holder class for file-level descriptors
+
+// A point on the map. Field NUMBERS (= 1, = 2) are what travel on the wire,
+// not the names. Never change or reuse a number once released.
+message GeoPoint {
+  double latitude = 1;
+  double longitude = 2;
+}
+
+// Money as an integer in the smallest unit (paise for INR).
+// Never use float/double for money: 0.1 + 0.2 != 0.3.
+message Money {
+  string currency_code = 1;  // ISO 4217, e.g. "INR"
+  int64 amount_minor = 2;    // e.g. 18550 = Rs 185.50
+}
+
+// Enum values are prefixed with the enum name (a protobuf style rule) because
+// enum values share one namespace per package. Value 0 must exist and means
+// "not set": in proto3 an unset enum reads as 0, so 0 must never be a real choice.
+enum VehicleType {
+  VEHICLE_TYPE_UNSPECIFIED = 0;
+  VEHICLE_TYPE_BIKE = 1;
+  VEHICLE_TYPE_AUTO = 2;
+  VEHICLE_TYPE_CAR = 3;
+}
+
+// Lifecycle of a ride, shared by RequestRide, TrackRide and RecordTrip.
+enum RideStatus {
+  RIDE_STATUS_UNSPECIFIED = 0;
+  RIDE_STATUS_REQUESTED = 1;        // rider asked, matching in progress
+  RIDE_STATUS_DRIVER_ASSIGNED = 2;  // a driver accepted the offer
+  RIDE_STATUS_DRIVER_ARRIVING = 3;  // driver heading to pickup
+  RIDE_STATUS_DRIVER_ARRIVED = 4;   // driver at pickup
+  RIDE_STATUS_IN_PROGRESS = 5;      // rider on board
+  RIDE_STATUS_COMPLETED = 6;
+  RIDE_STATUS_CANCELLED = 7;
+}
+
+// What a rider sees about their driver.
+message DriverInfo {
+  string driver_id = 1;
+  string name = 2;
+  string vehicle_number = 3;
+  VehicleType vehicle_type = 4;
+  double rating = 5;  // 0.0 - 5.0
+}

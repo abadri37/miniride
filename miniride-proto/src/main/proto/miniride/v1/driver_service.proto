@@ -1,0 +1,125 @@
+// Driver-facing API: used by the driver app (miniride-driver-sim).
+syntax = "proto3";
+
+package miniride.v1;
+
+import "google/protobuf/timestamp.proto";
+import "miniride/v1/common.proto";
+
+option java_package = "com.miniride.proto.v1";
+option java_multiple_files = true;
+option java_outer_classname = "DriverServiceProto";
+
+service DriverService {
+  // (3) BIDIRECTIONAL STREAMING: both sides send streams independently
+  // over one long-lived connection.
+  //   driver -> server: go online, location pings, accept/reject offers, go offline
+  //   server -> driver: session ack, ride offers, offer outcomes, cancellations
+  rpc DriverSession(stream DriverMessage) returns (stream ServerMessage);
+
+  // (4) CLIENT STREAMING: a stream of requests -> one response.
+  // During a trip the driver streams GPS points; when the driver closes the
+  // stream (trip ended) the server replies once with the trip summary and fare.
+  // Errors: NOT_FOUND (unknown ride), FAILED_PRECONDITION (ride not in progress),
+  //         INVALID_ARGUMENT (points from different rides).
+  rpc RecordTrip(stream TripPoint) returns (TripSummary);
+}
+
+// ---------- DriverSession: driver -> server ----------
+
+// A stream carries ONE message type, so to send different kinds of messages
+// we wrap them in a "oneof": exactly one of these fields is set per message.
+// In Java you switch on message.getPayloadCase().
+message DriverMessage {
+  oneof payload {
+    GoOnline go_online = 1;            // must be the first message on the stream
+    LocationPing location = 2;         // every few seconds
+    OfferResponse offer_response = 3;  // answer to a RideOffer
+    GoOffline go_offline = 4;          // driver ends the shift
+  }
+}
+
+message GoOnline {
+  string driver_id = 1;
+  GeoPoint location = 2;
+}
+
+message LocationPing {
+  GeoPoint location = 1;
+  double heading_degrees = 2;  // 0 = north, 90 = east
+  double speed_kmph = 3;
+  google.protobuf.Timestamp recorded_at = 4;
+}
+
+enum OfferDecision {
+  OFFER_DECISION_UNSPECIFIED = 0;
+  OFFER_DECISION_ACCEPT = 1;
+  OFFER_DECISION_REJECT = 2;
+}
+
+message OfferResponse {
+  string offer_id = 1;
+  OfferDecision decision = 2;
+}
+
+message GoOffline {
+  string reason = 1;
+}
+
+// ---------- DriverSession: server -> driver ----------
+
+message ServerMessage {
+  oneof payload {
+    SessionAck session_ack = 1;        // reply to GoOnline
+    RideOffer ride_offer = 2;          // "can you take this ride?"
+    OfferOutcome offer_outcome = 3;    // result after the driver answered (or timed out)
+    RideCancelled ride_cancelled = 4;  // rider cancelled an assigned ride
+  }
+}
+
+message SessionAck {
+  string session_id = 1;
+  int32 ping_interval_seconds = 2;  // how often the server wants LocationPings
+}
+
+message RideOffer {
+  string offer_id = 1;
+  string ride_id = 2;
+  GeoPoint pickup = 3;
+  GeoPoint drop = 4;
+  double distance_to_pickup_km = 5;
+  Money estimated_fare = 6;
+  int32 expires_in_seconds = 7;  // no answer by then = treated as REJECT
+}
+
+message OfferOutcome {
+  string offer_id = 1;
+  string ride_id = 2;
+  bool confirmed = 3;  // true = ride is yours; false = expired or taken
+  string message = 4;
+}
+
+message RideCancelled {
+  string ride_id = 1;
+  string reason = 2;
+}
+
+// ---------- RecordTrip ----------
+
+// ride_id is repeated in every point to keep the message self-contained;
+// the server rejects a stream that mixes rides.
+message TripPoint {
+  string ride_id = 1;
+  GeoPoint location = 2;
+  google.protobuf.Timestamp recorded_at = 3;
+  double speed_kmph = 4;
+}
+
+message TripSummary {
+  string ride_id = 1;
+  RideStatus status = 2;         // RIDE_STATUS_COMPLETED
+  int32 points_received = 3;
+  double distance_km = 4;        // computed from the streamed points
+  int64 duration_seconds = 5;
+  Money fare = 6;
+}

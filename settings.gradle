@@ -1,0 +1,11 @@
+plugins {
+    // Lets Gradle auto-download a JDK 21 if one isn't installed locally
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'miniride'
+
+include 'miniride-proto'       // the .proto contract + generated stubs (shared by everyone)
+include 'miniride-server'      // Spring Boot gRPC server + PostgreSQL
+include 'miniride-driver-sim'  // Spring Boot client simulating drivers (bidi + client streaming)
+include 'miniride-rider-cli'   // Spring Boot client for riders (unary + server streaming)

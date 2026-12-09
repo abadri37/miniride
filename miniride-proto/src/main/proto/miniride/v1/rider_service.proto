@@ -1,0 +1,57 @@
+// Rider-facing API: used by the rider app (miniride-rider-cli).
+syntax = "proto3";
+
+package miniride.v1;
+
+import "google/protobuf/timestamp.proto";  // a "well-known type" shipped with protobuf
+import "miniride/v1/common.proto";
+
+option java_package = "com.miniride.proto.v1";
+option java_multiple_files = true;
+option java_outer_classname = "RiderServiceProto";
+
+service RideService {
+  // (1) UNARY: one request -> one response.
+  // Rider books a ride; the server finds a driver who accepts and replies once.
+  // Errors: INVALID_ARGUMENT (bad input), FAILED_PRECONDITION (no driver available),
+  //         DEADLINE_EXCEEDED (no driver accepted in time).
+  rpc RequestRide(RequestRideRequest) returns (RequestRideResponse);
+
+  // (2) SERVER STREAMING: one request -> a stream of responses.
+  // Rider (and anyone the trip is shared with) subscribes to live updates
+  // until the ride ends or the client cancels. Several subscribers to the
+  // same ride all get the same updates (broadcast).
+  // Errors: NOT_FOUND (unknown ride_id).
+  rpc TrackRide(TrackRideRequest) returns (stream RideUpdate);
+}
+
+message RequestRideRequest {
+  string rider_id = 1;
+  GeoPoint pickup = 2;
+  GeoPoint drop = 3;
+  VehicleType vehicle_type = 4;
+}
+
+message RequestRideResponse {
+  string ride_id = 1;
+  RideStatus status = 2;              // RIDE_STATUS_DRIVER_ASSIGNED on success
+  DriverInfo driver = 3;
+  int32 eta_seconds = 4;              // driver's time to reach pickup
+  Money estimated_fare = 5;
+  double estimated_distance_km = 6;   // pickup -> drop
+}
+
+message TrackRideRequest {
+  string ride_id = 1;
+  string viewer_id = 2;  // rider or a person the trip was shared with
+}
+
+// One update pushed on the TrackRide stream.
+message RideUpdate {
+  string ride_id = 1;
+  RideStatus status = 2;
+  GeoPoint driver_location = 3;
+  int32 eta_seconds = 4;   // to pickup before boarding, to drop after
+  string message = 5;      // human-readable, e.g. "Driver is 2 min away"
+  google.protobuf.Timestamp updated_at = 6;
+}

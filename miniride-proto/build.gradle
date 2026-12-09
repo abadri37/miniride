@@ -1,0 +1,50 @@
+// The gRPC contract module.
+// The protobuf plugin compiles src/main/proto/**/*.proto into:
+//   build/generated/sources/proto/main/java  -> message classes (GeoPoint, RideOffer, ...)
+//   build/generated/sources/proto/main/grpc  -> service stubs (RideServiceGrpc, DriverServiceGrpc)
+plugins {
+    id 'java-library'
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+    id 'com.google.protobuf'
+}
+
+dependencies {
+    // 'api' (not 'implementation') so modules depending on this one also see these classes
+    api 'io.grpc:grpc-stub'
+    api 'io.grpc:grpc-protobuf'
+    api 'com.google.protobuf:protobuf-java'
+}
+
+// Versions come from Spring Boot's BOM, so the code generators always match
+// the protobuf-java / grpc-java runtime libraries Boot puts on the classpath.
+def bootVersion = { String key ->
+    def v = dependencyManagement.importedProperties[key]
+    if (!v) throw new GradleException("Spring Boot BOM has no '${key}' property")
+    return v
+}
+
+protobuf {
+    protoc {
+        // the protobuf compiler: .proto -> Java message classes
+        artifact = "com.google.protobuf:protoc:${bootVersion('protobuf-java.version')}"
+    }
+    plugins {
+        grpc {
+            // protoc plugin: service definitions -> *Grpc.java stubs
+            artifact = "io.grpc:protoc-gen-grpc-java:${bootVersion('grpc-java.version')}"
+        }
+    }
+    generateProtoTasks {
+        all()*.plugins {
+            grpc {
+                // Skip the javax.annotation.Generated annotation (not on the classpath in Java 21 apps)
+                option '@generated=omit'
+            }
+        }
+    }
+}
+
+// This is a library, not a runnable app: build a normal jar, not a Spring Boot fat jar.
+bootJar { enabled = false }
+jar { enabled = true }

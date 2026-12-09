@@ -1,0 +1,16 @@
+plugins {
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+}
+
+dependencies {
+    implementation project(':miniride-proto')
+
+    // gRPC client: creates channels + stubs as Spring beans
+    implementation 'org.springframework.boot:spring-boot-starter-grpc-client'
+}
+
+// Pass CLI args through:  ./gradlew :miniride-rider-cli:bootRun --args='--vehicle=AUTO'
+bootRun {
+    standardInput = System.in
+}

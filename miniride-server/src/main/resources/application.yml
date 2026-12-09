@@ -1,0 +1,62 @@
+spring:
+  application:
+    name: miniride-server
+
+  grpc:
+    server:
+      port: 9090              # the default, written out so it's visible
+      reflection:
+        enabled: true         # default true when grpc-services is present
+      health:
+        enabled: true         # standard grpc.health.v1.Health service
+      # Step 9: keepalive. Long-lived streams sit idle through proxies/NATs that
+      # silently drop quiet connections. HTTP/2 PING frames keep them alive and
+      # detect dead peers (phone lost signal) without waiting for TCP timeouts.
+      keepalive:
+        time: 60s             # server pings a client after 60 s of silence
+        timeout: 20s          # no PING ack within 20 s -> connection is dead, close it
+        permit:
+          time: 20s           # clients may ping us as often as every 20 s (default 5m!)
+          without-calls: true # ...even with no call open
+      shutdown:
+        grace-period: 10s     # on shutdown, wait up to 10 s for in-flight calls to finish
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/miniride
+    username: miniride
+    password: miniride
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate      # Flyway owns the schema; Hibernate only checks entities match it
+    properties:
+      hibernate:
+        format_sql: true
+
+  flyway:
+    enabled: true             # runs src/main/resources/db/migration/V*.sql on startup
+
+  docker:
+    compose:
+      lifecycle-management: start-only   # start Postgres if needed, leave it running on shutdown
+
+logging:
+  level:
+    com.miniride: DEBUG
+    io.grpc: INFO
+    org.flywaydb: INFO
+
+miniride:
+  fake-drivers:
+    enabled: false            # Step 4 only. Now real positions come from the driver simulator.
+  matching:
+    search-radius-km: 5.0     # only consider drivers this close to the pickup
+    max-position-age: 30s     # ignore drivers whose last position is older than this
+  dispatch:
+    offer-timeout: 10s        # how long a driver has to accept/reject an offer
+    ping-interval-seconds: 2  # told to drivers in SessionAck
+  auth:
+    api-keys:                 # api key -> which app it belongs to (demo secrets; use a vault in real life)
+      rider-app-secret: RIDER
+      driver-app-secret: DRIVER
